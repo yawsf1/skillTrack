@@ -26,11 +26,17 @@ php artisan jwt:secret
 7. Database Setup:
 
 Edit .env file:
+
 DB_CONNECTION=mysql
+
 DB_HOST=127.0.0.1
+
 DB_PORT=3306
+
 DB_DATABASE=laravel_jwt
+
 DB_USERNAME=root
+
 DB_PASSWORD=
 
 
@@ -51,7 +57,7 @@ php artisan migrate
 
 npm run build
 
-# OR for development with hot reload:
+OR for development with hot reload:
 
 npm run dev
 

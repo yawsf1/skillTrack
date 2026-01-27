@@ -1,65 +1,46 @@
-# 1. Backend (Laravel / PHP)
+1. Install PHP Dependencies
+composer install
 
-Make sure you have PHP 8.3+, Composer, and a database (MySQL or SQLite).
+3. Install Node Dependencies
+npm install
 
-Go to the project folder (where composer.json is):
+4. Environment Configuration: (Copy the example environment file):
+cp .env.example .env
 
+5. Generate application key
+php artisan key:generate
 
-## cd /path/to/project
-## composer install --no-dev
+6. Generate JWT secret
+php artisan jwt:secret
 
+7. Database Setup:
+Edit .env file:
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=laravel_jwt
+DB_USERNAME=root
+DB_PASSWORD=
 
---no-dev skips unnecessary dev packages.
+Then run:
+Create the database first in MySQL
+mysql -u root -p
+CREATE DATABASE laravel_jwt;
+exit;
 
-Copy .env and generate the app key:
+8. Run migrations
+php artisan migrate
+9. Build Frontend Assets
+npm run build
+# OR for development with hot reload:
+npm run dev
+10. Storage Permissions (Linux/Mac)
+bashchmod -R 775 storage bootstrap/cache
+11. Clear Caches
+bashphp artisan config:clear
+php artisan cache:clear
+php artisan route:clear
+php artisan view:clear
 
-## cp .env.example .env
-## php artisan key:generate
-
-
-
-
-Run migrations (needed to get tables ready):
-
-## php artisan migrate
-
-
-Start Laravel server:
-
-## php artisan serve
-
-# 2. Frontend (Vue 3 SPA)
-
-Make sure you have Node.js + npm.
-
-Go to the folder with package.json (usually resources/js or frontend):
-
-## npm install --production
-
-
---production installs only the packages needed to run the app, skips dev packages.
-
-Compile the assets:
-
-## npm run build
-
-
-That’s it—now visit Laravel’s local URL (usually http://127.0.0.1:8000) and the SPA should work.
-
-## Minimal Required:
-
-PHP 8.3+
-
-Composer
-
-Node.js + npm
-
-Laravel packages via composer install --no-dev
-
-Vue packages via npm install --production
-
-.env file + app key
-
-Database
-
-Compile frontend (npm run build)
+12.
+php artisan serve

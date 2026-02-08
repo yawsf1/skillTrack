@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Laravel\Socialite\Facades\Socialite;
 use App\Models\User;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Redis; 
 use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
 
 class GoogleController extends Controller
@@ -32,7 +33,6 @@ class GoogleController extends Controller
                 ->stateless()
                 ->user();
 
-            // Validate required data
             if (!$googleUser->getEmail()) {
                 throw new \Exception('Google account does not have an email address');
             }
@@ -48,7 +48,6 @@ class GoogleController extends Controller
                 ]);
 
             } else {
-                // Handle missing name gracefully
                 $name = $googleUser->getName() ?: 'Google User';
                 $baseUsername = Str::slug($name);
                 $username = $baseUsername ?: 'user';
@@ -73,6 +72,9 @@ class GoogleController extends Controller
             }
 
             $token = JWTAuth::fromUser($user);
+            
+            $this->storeSessionInRedis($user->id, $token);
+            
             $frontendUrl = config("app.frontend_url", "http://localhost:8000");
             return redirect()->away(
                 "{$frontendUrl}/auth/callback?token={$token}",
@@ -83,6 +85,26 @@ class GoogleController extends Controller
             return redirect()->away(
                 "{$frontendUrl}/login?error=google_auth_failed&debug=" . urlencode($e->getMessage()),
             );
+        }
+    }
+
+    private function storeSessionInRedis($userId, $token)
+    {
+        try {
+            $tokenId = JWTAuth::setToken($token)->getPayload()->get('jti');
+            
+            Redis::setex(
+                "user_session:{$userId}:{$tokenId}", 
+                config('jwt.ttl') * 60, 
+                json_encode([
+                    'user_id' => $userId,
+                    'logged_in_at' => now()->toIso8601String(),
+                    'ip_address' => request()->ip(),
+                    'login_method' => 'google_oauth', 
+                ])
+            );
+        } catch (\Exception $e) {
+            \Log::error('Redis session storage failed (Google OAuth): ' . $e->getMessage());
         }
     }
 }

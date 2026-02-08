@@ -8,11 +8,13 @@ use App\Http\Requests\LoginRequest;
 use App\Http\Resources\UserResource;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Redis; 
 use App\Models\User;
 use Illuminate\Http\Request;
 use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
 
-class AuthController extends Controller{
+class AuthController extends Controller
+{
     
     public function checkEmail(Request $request){
         $email = User::where('email', $request->email)->exists();
@@ -29,7 +31,8 @@ class AuthController extends Controller{
         ], 201);
     }
 
-    public function register(RegisterRequest $request){
+    public function register(RegisterRequest $request)
+    {
         $user = User::create([
             'last_name' => $request->last_name,
             'first_name' => $request->first_name,
@@ -43,6 +46,8 @@ class AuthController extends Controller{
 
         $token = JWTAuth::fromUser($user);
 
+        $this->storeSessionInRedis($user->id, $token);
+
         return response()->json([
             'success' => true,
             'message' => 'Account created successfully',
@@ -51,7 +56,8 @@ class AuthController extends Controller{
         ], 201);
     }
 
-    public function login(LoginRequest $request){
+    public function login(LoginRequest $request)
+    {
         $credentials = $request->only('email', 'password');
 
         if (!$token = JWTAuth::attempt($credentials)) {
@@ -65,29 +71,44 @@ class AuthController extends Controller{
             return response()->json(['message' => 'Your account is deactivated'], 403);
         }
 
+        $this->storeSessionInRedis($user->id, $token);
+
         return response()->json([
             'user' => new UserResource($user),
             'token' => $token,
         ]);
     }
 
-    public function user(Request $request){
+    public function user(Request $request)
+    {
         return new UserResource($request->user());
     }
 
 
-    public function logout(){
-        JWTAuth::invalidate(JWTAuth::getToken());
+    public function logout()
+    {
+        $user = Auth::user(); 
+        $token = JWTAuth::getToken();
+        
+        $this->removeSessionFromRedis($user->id, $token);
+        
+        JWTAuth::invalidate($token);
+        
         return response()->json(['message' => 'Logged out']);
     }
 
 
     public function refresh()
     {
-        $token = JWTAuth::refresh(JWTAuth::getToken());
+        $user = Auth::user(); 
+        $oldToken = JWTAuth::getToken();
+        $newToken = JWTAuth::refresh($oldToken);
+        
+        $this->removeSessionFromRedis($user->id, $oldToken);
+        $this->storeSessionInRedis($user->id, $newToken);
 
         return response()->json([
-            'token' => $token,
+            'token' => $newToken,
         ]);
     }
 
@@ -106,14 +127,19 @@ class AuthController extends Controller{
 
         $user->update(['is_active' => false]);
 
-        JWTAuth::invalidate(JWTAuth::getToken());
+        $token = JWTAuth::getToken(); 
+        
+        $this->removeSessionFromRedis($user->id, $token);
+        
+        JWTAuth::invalidate($token);
 
         return response()->json([
             'message' => 'Your account has been deactivated successfully'
         ]);
     }
 
-    public function reactivate(Request $request){
+    public function reactivate(Request $request)
+    {
         $request->validate([
             'email' => 'required|email',
             'password' => 'required|string',
@@ -132,11 +158,42 @@ class AuthController extends Controller{
         $user->update(['is_active' => true]);
 
         $token = JWTAuth::fromUser($user);
+        
+        $this->storeSessionInRedis($user->id, $token);
 
         return response()->json([
             'message' => 'Account reactivated successfully',
             'user' => new UserResource($user),
             'token' => $token,
         ]);
+    }
+
+    private function storeSessionInRedis($userId, $token)
+    {
+        try {
+            $tokenId = JWTAuth::setToken($token)->getPayload()->get('jti');
+            
+            Redis::setex(
+                "user_session:{$userId}:{$tokenId}", 
+                config('jwt.ttl') * 60, 
+                json_encode([
+                    'user_id' => $userId,
+                    'logged_in_at' => now()->toIso8601String(),
+                    'ip_address' => request()->ip(),
+                ])
+            );
+        } catch (\Exception $e) {
+            \Log::error('Redis session storage failed: ' . $e->getMessage());
+        }
+    }
+
+    private function removeSessionFromRedis($userId, $token)
+    {
+        try {
+            $tokenId = JWTAuth::setToken($token)->getPayload()->get('jti');
+            Redis::del("user_session:{$userId}:{$tokenId}");
+        } catch (\Exception $e) {
+            \Log::error('Redis session removal failed: ' . $e->getMessage());
+        }
     }
 }

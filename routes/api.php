@@ -1,16 +1,25 @@
 <?php
 use App\Http\Controllers\API\AuthController;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\GoogleController;
 
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
+Route::prefix('auth')->group(function () {
+    Route::post('register', [AuthController::class, 'register']);
+    Route::post('login', [AuthController::class, 'login']);
+    Route::post('reactivate', [AuthController::class, 'reactivate']);
+    Route::post('checkEmail', [AuthController::class, 'checkEmail']);
 
-Route::post('/register', [AuthController::class, 'register']);
-Route::post('/login', [AuthController::class, 'login']);
+    Route::get('google/redirect', [GoogleController::class, 'redirectToGoogle']);
+});
 
-Route::middleware('auth:api')->group(function () {
-    Route::get('/user', [AuthController::class, 'user']);
-    Route::post('/logout', [AuthController::class, 'logout']);
+Route::get('auth/google/callback', [GoogleController::class, 'handleGoogleCallback']);
+
+
+Route::middleware(['auth:api', 'active'])->group(function () {
+    Route::prefix('auth')->group(function (){
+        Route::get('user', [AuthController::class, 'user']);
+        Route::post('logout', [AuthController::class, 'logout']);
+        Route::post('refresh', [AuthController::class, 'refresh']);
+        Route::post('deactivate', [AuthController::class, 'deactivate']);
+    });
 });

@@ -1,7 +1,7 @@
 <template>
     <div class="dashboard-container">
-        <h2>Welcome, {{ auth.user?.name || "User" }}</h2>
-        <p>Email: {{ auth.user?.email }}</p>
+        <h2>Welcome, {{ auth.user?.first_name || "User" }}</h2>
+        <p>Email: {{ auth.user?.last_name }}</p>
         <button @click="handleLogout" :disabled="loading">
             {{ loading ? "Logging out..." : "Logout" }}
         </button>

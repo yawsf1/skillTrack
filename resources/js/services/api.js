@@ -1,9 +1,9 @@
-export async function apiRequest(url, options = {}) {
+export async function apiRequest(url, options = {}, withAuth = true) {
     const token = localStorage.getItem("token");
 
     const headers = options.headers || {};
 
-    if (token) {
+    if (token && withAuth) {
         headers["Authorization"] = `Bearer ${token}`;
     }
 
@@ -15,8 +15,15 @@ export async function apiRequest(url, options = {}) {
     });
 
     if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.message || "API Error");
+        let errorData = {};
+        try {
+            errorData = await response.json();
+        } catch {}
+
+        const error = new Error(errorData.message || "API Error");
+        error.errors = errorData.errors;
+        error.status = response.status;
+        throw error;
     }
 
     return response.json();

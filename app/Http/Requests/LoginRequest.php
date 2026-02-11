@@ -11,7 +11,7 @@ class LoginRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return false;
+        return true;
     }
 
     /**
@@ -24,6 +24,16 @@ class LoginRequest extends FormRequest
         return [
             'email' => 'required|email',
             'password' => 'required|string',
+        ];
+    }
+    public function messages()
+    {
+        return [
+            'email.required' => "L'email est obligatoire.",
+            'email.email' => "L'email n'est pas valide.",
+
+            'password.required' => "Le mot de passe est obligatoire.",
+            'password.string' => "Le mot de passe doit être une chaîne de caractères.",
         ];
     }
 }

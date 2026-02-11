@@ -1,12 +1,18 @@
 import { createRouter, createWebHistory } from "vue-router";
-import Login from "@/components/Login.vue";
-import Register from "@/components/Register.vue";
-import Dashboard from "@/components/Dashboard.vue";
+
 import { useAuthStore } from "@/stores/auth";
+import Login from "@/components/pages/Login.vue";
+import Register from "@/components/pages/Register.vue";
+import Dashboard from "@/components/pages/Dashboard.vue";
+import GoogleAuthCallback from "@/components/pages/Googleauthcallback.vue";
 
 const routes = [
-    { path: "/login", component: Login, meta: { guest: true } },
-    { path: "/register", component: Register, meta: { guest: true } },
+    { path: "/login", component: Login },
+    { path: "/register", component: Register },
+    {
+        path: "/auth/callback",
+        component: GoogleAuthCallback,
+    },
     { path: "/", component: Dashboard, meta: { requiresAuth: true } },
 ];
 
@@ -15,12 +21,27 @@ const router = createRouter({
     routes,
 });
 
-router.beforeEach((to, from, next) => {
+router.beforeEach(async (to, from, next) => {
     const auth = useAuthStore();
 
-    if (to.meta.requiresAuth && !auth.isLoggedIn) next("/login");
-    else if (to.meta.guest && auth.isLoggedIn) next("/");
-    else next();
+    if (auth.token && !auth.user) {
+        try {
+            await auth.fetchUser();
+        } catch (error) {
+            console.error("Auth initialization failed:", error);
+        }
+    }
+
+    if (to.meta.requiresAuth && !auth.isLoggedIn) {
+        next("/login");
+    } else if (
+        (to.path === "/login" || to.path === "/register") &&
+        auth.isLoggedIn
+    ) {
+        next("/");
+    } else {
+        next();
+    }
 });
 
 export default router;
